@@ -687,31 +687,39 @@ impl MagoLanguageServer {
 
     fn calculate_position_to_range(
         &self,
-        content: &String,
+        content: &str,
         position_start: u64,
         position_end: u64,
     ) -> Range {
-        let fn_calculate_position = |content: &String, position: u64| {
-            let before: String = content.chars().take(position as usize).collect();
-            let before_s: Vec<&str> = before.split('\n').collect();
-            let line = if before.len() == 0 {
-                0
-            } else {
-                before_s.len() as u32 - 1
-            };
-            let charcter = before_s.last().unwrap().chars().count() as u32;
+        let fn_calculate_position = |byte_offset: u64| {
+            let mut line = 0;
+            let mut col = 0;
+
+            for (current_byte, ch) in content.char_indices() {
+                if current_byte >= byte_offset as usize {
+                    break;
+                }
+
+                if ch == '\n' {
+                    line += 1;
+                    col = 0;
+                } else {
+                    col += ch.len_utf16() as u32;
+                }
+            }
+
             return Position {
-                line: line,
-                character: charcter,
+                line,
+                character: col,
             };
         };
 
-        let range = Range {
-            start: fn_calculate_position(content, position_start),
-            end: fn_calculate_position(content, position_end),
-        };
-        range
+        Range {
+            start: fn_calculate_position(position_start),
+            end: fn_calculate_position(position_end),
+        }
     }
+
 
     fn adjust_new_text(&self, content: &String, range: &Range, new_text: &str) -> String {
         let lines: Vec<&str> = content.split('\n').collect();
